@@ -93,3 +93,9 @@ Remaining: documentary verification, rejection appeal/resubmission, email notifi
 - Business and opportunity moderation notifications.
 
 Still needed before real users: authenticated verified document handling, abuse moderation, data retention policies, payment provider, secure infrastructure and privacy review.
+
+## v0.6 — Student verification and profiles
+
+Implemented: private document upload with size/signature checks; administrator-only download and approval/rejection reason; notification events; own-profile editing and activity; verification publishing gate; automated API tests. Legacy university-name-only requests remain possible for compatibility.
+
+Remaining before real student documents: encryption at rest, malware scanning, authenticity procedures, formal consent and retention/deletion policy, secure backups, HTTPS deployment, stronger abuse controls and a security review. Document handling is a development workflow, not a production verification service.

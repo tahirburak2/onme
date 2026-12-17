@@ -99,3 +99,11 @@ Supporters can apply to register a business in **Profile → Business partnershi
 - Existing SQLite databases are migrated automatically at application startup with `CREATE TABLE IF NOT EXISTS`.
 
 **Important:** Payment and delivery integrations are not implemented. A pledge does **not** represent a purchase or confirmed delivery. Student verification is still a manual university-name review; do not upload real documents to this version.
+
+## v0.6 — Student verification and profiles
+
+Students can submit a university name and a PDF, JPG, or PNG enrollment document (up to 2 MB) in **Request**. The server checks file signatures and stores documents in `DOCUMENT_DIR` (default `data/verification-documents`), outside the HTTP static allowlist. Files use random names and owner-only filesystem permissions. Only authenticated administrators can download them through `GET /api/admin/verifications/:id/document`; document bytes and paths are absent from public and student API responses. Administrators approve or reject pending requests with a reason, and students receive submission and decision notifications. A rejected student can resubmit. Publishing wishes still requires approval.
+
+Users can edit their own name and bio with `PATCH /api/profile` and see their own activity at `GET /api/activity`. The student profile shows verification status, rejection reason, wishes, and pledges. Existing university-name-only requests remain supported for compatibility; administrators should require and inspect evidence before approving.
+
+**Privacy and operations:** Enrollment documents contain sensitive personal data. Keep `DOCUMENT_DIR` on private storage outside any web server document root, restrict OS access and backups, and use HTTPS before any deployment. This version has no encryption at rest, malware scanner, document authenticity checks, automated expiration/deletion schedule, consent flow, or production-grade distributed rate limiting. Establish a retention period and deletion process before accepting real documents. Do not use real student documents in tests. Do not claim this workflow provides automated identity verification.

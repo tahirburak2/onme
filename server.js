@@ -6,12 +6,14 @@ import {createStore,HttpError} from './db.js';
 const root=path.dirname(fileURLToPath(import.meta.url));
 const types={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.png':'image/png','.svg':'image/svg+xml','.ico':'image/x-icon'};
 const attempts=new Map();
+const uploads=new Map();
+function guardUpload(id){const now=Date.now(), entry=uploads.get(id);const value=entry&&entry.until>now?entry:{count:0,until:now+60*60_000};if(++value.count>5)throw new HttpError(429,'Too many verification uploads. Try later.');uploads.set(id,value);if(uploads.size>5000)for(const [key,item] of uploads)if(item.until<now)uploads.delete(key)}
 function guardAuth(ip){const t=Date.now(),current=attempts.get(ip);const a=current&&current.expires>t?current:{count:0,expires:t+15*60_000};if(++a.count>20)throw new HttpError(429,'Too many authentication attempts. Please try later.');attempts.set(ip,a);if(attempts.size>5000){for(const [k,v] of attempts){if(v.expires<t)attempts.delete(k)}}}
 const allowed=new Set(['index.html','styles.css','app.js','favicon.svg']);
 function cookie(req){const match=(req.headers.cookie||'').match(/(?:^|;\s*)onme_session=([a-f0-9]{64})(?:;|$)/);return match?.[1]}
 function setCookie(res,token,clear=false){res.setHeader('Set-Cookie',`onme_session=${token||''}; HttpOnly; SameSite=Strict; Path=/; ${clear?'Max-Age=0':'Max-Age=604800'}${process.env.NODE_ENV==='production'?'; Secure':''}`)}
 function json(res,code,data){res.writeHead(code,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(data))}
-async function body(req){let raw='';for await(const chunk of req){raw+=chunk;if(raw.length>32768)throw new HttpError(413,'Request too large.')}try{const value=raw?JSON.parse(raw):{};if(!value||Array.isArray(value)||typeof value!=='object')throw new Error();return value}catch{throw new HttpError(400,'Invalid JSON object.')}}
+async function body(req){let raw='';const limit=req.url?.startsWith('/api/verification')?2_800_000:32768;for await(const chunk of req){raw+=chunk;if(raw.length>limit)throw new HttpError(413,'Request too large.')}try{const value=raw?JSON.parse(raw):{};if(!value||Array.isArray(value)||typeof value!=='object')throw new Error();return value}catch{throw new HttpError(400,'Invalid JSON object.')}}
 export function createServer(store=createStore(process.env.DB_PATH||path.join(root,'data','onme.sqlite'))){
  return http.createServer(async(req,res)=>{try{
   const url=new URL(req.url,'http://localhost');const pathname=url.pathname;
@@ -36,10 +38,14 @@ export function createServer(store=createStore(process.env.DB_PATH||path.join(ro
    if(businessMatch&&method==='PATCH')return json(res,200,{business:store.partners.decideProfile(user,businessMatch[1],input.approved)});
    const submissionMatch=pathname.match(/^\/api\/admin\/business-submissions\/([\w-]+)$/);
    if(submissionMatch&&method==='PATCH')return json(res,200,{item:store.partners.decideSubmission(user,submissionMatch[1],input.approved)});
-   if(pathname==='/api/verification'&&method==='POST')return json(res,200,{user:store.submitVerification(user,input)});
+   if(pathname==='/api/profile'&&method==='PATCH')return json(res,200,{user:store.updateProfile(user,input)});
+   if(pathname==='/api/activity'&&method==='GET')return json(res,200,{items:store.activity(user)});
+   const documentMatch=pathname.match(/^\/api\/admin\/verifications\/([\w-]+)\/document$/);
+   if(documentMatch&&method==='GET'){const doc=store.readVerificationDocument(user,documentMatch[1]);res.writeHead(200,{'Content-Type':doc.mime,'Content-Disposition':'attachment; filename=enrollment-document','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});return res.end(doc.bytes)}
+   if(pathname==='/api/verification'&&method==='POST'){if(user?.role==='student')guardUpload(user.id);return json(res,200,{user:store.submitVerification(user,input)})}
    if(pathname==='/api/admin/verifications'&&method==='GET')return json(res,200,{items:store.listVerification(user)});
    const verify=pathname.match(/^\/api\/admin\/verifications\/([\w-]+)$/);
-   if(verify&&method==='PATCH')return json(res,200,{user:store.decideVerification(user,verify[1],input.approved)});
+   if(verify&&method==='PATCH')return json(res,200,{user:store.decideVerification(user,verify[1],input.approved,input.reason)});
    if(pathname==='/api/wishes'&&method==='GET')return json(res,200,{items:store.listWishes({category:url.searchParams.get('category'),search:url.searchParams.get('search')})});
    if(pathname==='/api/wishes/mine'&&method==='GET'){if(!user)throw new HttpError(401,'Please sign in.');return json(res,200,{items:store.listWishes({mine:user.id})})}
    if(pathname==='/api/wishes'&&method==='POST')return json(res,201,{item:store.createWish(user,input)});
