@@ -64,3 +64,17 @@ Do **not** commit credentials. Alternatively load these values from your own env
 ```bash
 npm test
 ```
+
+## Project governance and roadmap
+
+See [ROADMAP.md](ROADMAP.md) for the product scope, release milestones, role ownership, safety constraints and acceptance criteria. Every feature exposed to real students must pass security and privacy checks.
+
+### Pledge lifecycle (v0.3)
+
+Supporters can cancel an active, unfulfilled pledge; the request becomes open again. Students can mark a pledge as **received** only after an item has actually arrived. These transitions are recorded in the admin audit log. This feature **does not transfer money or arrange delivery**.
+
+- `POST /api/pledges/:id/cancel` — supporter who owns the active pledge
+- `POST /api/pledges/:id/received` — student who owns the requested wish
+- `GET /api/admin/audit` — admin-only recent lifecycle records
+
+In-memory authentication-attempt limiting is included as an initial abuse-control measure, not a replacement for distributed production rate limits.

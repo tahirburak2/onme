@@ -5,11 +5,13 @@ import {fileURLToPath} from 'node:url';
 import {createStore,HttpError} from './db.js';
 const root=path.dirname(fileURLToPath(import.meta.url));
 const types={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.png':'image/png','.svg':'image/svg+xml','.ico':'image/x-icon'};
+const attempts=new Map();
+function guardAuth(ip){const t=Date.now(),current=attempts.get(ip);const a=current&&current.expires>t?current:{count:0,expires:t+15*60_000};if(++a.count>20)throw new HttpError(429,'Too many authentication attempts. Please try later.');attempts.set(ip,a);if(attempts.size>5000){for(const [k,v] of attempts){if(v.expires<t)attempts.delete(k)}}}
 const allowed=new Set(['index.html','styles.css','app.js','favicon.svg']);
 function cookie(req){const match=(req.headers.cookie||'').match(/(?:^|;\s*)onme_session=([a-f0-9]{64})(?:;|$)/);return match?.[1]}
 function setCookie(res,token,clear=false){res.setHeader('Set-Cookie',`onme_session=${token||''}; HttpOnly; SameSite=Strict; Path=/; ${clear?'Max-Age=0':'Max-Age=604800'}${process.env.NODE_ENV==='production'?'; Secure':''}`)}
 function json(res,code,data){res.writeHead(code,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(data))}
-async function body(req){let raw='';for await(const chunk of req){raw+=chunk;if(raw.length>32768)throw new HttpError(413,'Request too large.')}try{return raw?JSON.parse(raw):{}}catch{throw new HttpError(400,'Invalid JSON.')}}
+async function body(req){let raw='';for await(const chunk of req){raw+=chunk;if(raw.length>32768)throw new HttpError(413,'Request too large.')}try{const value=raw?JSON.parse(raw):{};if(!value||Array.isArray(value)||typeof value!=='object')throw new Error();return value}catch{throw new HttpError(400,'Invalid JSON object.')}}
 export function createServer(store=createStore(process.env.DB_PATH||path.join(root,'data','onme.sqlite'))){
  return http.createServer(async(req,res)=>{try{
   const url=new URL(req.url,'http://localhost');const pathname=url.pathname;
@@ -19,8 +21,8 @@ export function createServer(store=createStore(process.env.DB_PATH||path.join(ro
    if(method!=='GET') {const origin=req.headers.origin;if(origin && origin!==`http://${req.headers.host}` && origin!==`https://${req.headers.host}`)throw new HttpError(403,'Invalid origin.');const fetchSite=req.headers['sec-fetch-site'];if(fetchSite==='cross-site')throw new HttpError(403,'Cross-site request denied.');}
    const user=store.session(cookie(req));const input=method==='GET'?{}:await body(req);
    if(pathname==='/api/health'&&method==='GET')return json(res,200,{ok:true});
-   if(pathname==='/api/auth/register'&&method==='POST'){const out=store.register(input);setCookie(res,out.token);return json(res,201,{user:out.user})}
-   if(pathname==='/api/auth/login'&&method==='POST'){const out=store.login(input);setCookie(res,out.token);return json(res,200,{user:out.user})}
+   if(pathname==='/api/auth/register'&&method==='POST'){guardAuth(req.socket.remoteAddress||'unknown');const out=store.register(input);setCookie(res,out.token);return json(res,201,{user:out.user})}
+   if(pathname==='/api/auth/login'&&method==='POST'){guardAuth(req.socket.remoteAddress||'unknown');const out=store.login(input);setCookie(res,out.token);return json(res,200,{user:out.user})}
    if(pathname==='/api/auth/logout'&&method==='POST'){store.logout(cookie(req));setCookie(res,null,true);return json(res,200,{ok:true})}
    if(pathname==='/api/me'&&method==='GET')return json(res,200,{user});
    if(pathname==='/api/verification'&&method==='POST')return json(res,200,{user:store.submitVerification(user,input)});
@@ -34,6 +36,9 @@ export function createServer(store=createStore(process.env.DB_PATH||path.join(ro
    if(wish&&method==='PATCH')return json(res,200,{item:store.updateWish(user,wish[1],input)});
    const pledge=pathname.match(/^\/api\/wishes\/([\w-]+)\/pledge$/);
    if(pledge&&method==='POST')return json(res,201,{item:store.pledge(user,pledge[1])});
+   const pledgeAction=pathname.match(/^\/api\/pledges\/([\w-]+)\/(cancel|received)$/);
+   if(pledgeAction&&method==='POST')return json(res,200,pledgeAction[2]==='cancel'?store.cancelPledge(user,pledgeAction[1]):store.confirmReceived(user,pledgeAction[1]));
+   if(pathname==='/api/admin/audit'&&method==='GET')return json(res,200,{items:store.listAudit(user)});
    if(pathname==='/api/pledges'&&method==='GET')return json(res,200,{items:store.listPledges(user)});
    if(pathname==='/api/opportunities'&&method==='GET')return json(res,200,{items:store.listOpportunities()});
    if(pathname==='/api/opportunities'&&method==='POST')return json(res,201,{item:store.addOpportunity(user,input)});
