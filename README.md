@@ -1,0 +1,66 @@
+# OnMe — Student Wishlist & Support Platform
+
+A real full-stack starting point for the OnMe graduation project: persistent SQLite data, student/supporter/admin accounts, session authentication, verified-student wish publishing, support pledges, opportunities, saved offers, and role-based administration.
+
+## Run
+
+Requires Node.js **22.13+** (built-in `node:sqlite`), no external dependencies.
+
+```bash
+npm start
+# open http://localhost:4173
+```
+
+The SQLite database is stored at `data/onme.sqlite` by default and is excluded from Git.
+
+### Admin account
+
+To approve university students and publish opportunities, configure a local administrator account before the first run:
+
+```bash
+ADMIN_EMAIL=admin@your-domain.example ADMIN_PASSWORD='your-unique-secret-14-plus-chars' npm start
+```
+
+Do **not** commit credentials. Alternatively load these values from your own environment management. On first startup, the app creates an admin user if the address does not already exist.
+
+### Student onboarding
+
+1. Register a student account; complete the university-name verification request.
+2. Sign in as admin, open **Profile**, and approve the pending student.
+3. Sign in as the student again and create a wishlist request.
+4. Register/sign in as a supporter, open the request and record a support pledge.
+5. Return to the student and see the pledge in the account dashboard.
+
+## Architecture
+
+- `server.js`: Node.js HTTP server with first-party REST API, strict same-origin session cookies, static assets.
+- `db.js`: SQLite schema, validation, password hashing (`scrypt`), 7-day opaque cookie sessions, authorization, SQL transactions.
+- `app.js`: responsive web frontend rendering live API data.
+- `styles.css`: OnMe brand styling, desktop/mobile responsive layouts.
+- `tests/`: automated API and persistence tests.
+
+## Safety and limitations
+
+**This is an implemented functional beta, not a live production marketplace.**
+
+- **A pledge is not a purchase**. There is no payment integration, order fulfillment or delivery. No payment credential is collected.
+- Student verification currently uses an **admin review workflow**; entering a university does not automatically verify eligibility. There is no document-upload storage or automated verification. Administrators must perform external checks before approving accounts.
+- Opportunities are created by a trusted admin; none are fictional or seeded by default.
+- OnMe cannot guarantee that a pledge will result in a delivered product. Do not describe pledges as completed gifts.
+- Before any public deployment: set up HTTPS, account recovery, email verification, brute-force protection, audit logging, privacy/data retention controls, consent notices, rate limiting, security review, automated deploy checks and backups. Use a trusted payment provider if payment processing is introduced.
+- Using the application on an open network without HTTPS is not recommended.
+
+## API quick guide
+
+- `POST /api/auth/register` | `POST /api/auth/login` | `POST /api/auth/logout`
+- `GET /api/me`
+- `POST /api/verification` (student) | `GET /api/admin/verifications` and `PATCH /api/admin/verifications/:id` (admin)
+- `GET /api/wishes` | `GET /api/wishes/mine` (student) | `POST /api/wishes` (verified student) | `PATCH /api/wishes/:id` (owner)
+- `POST /api/wishes/:id/pledge` (supporter) | `GET /api/pledges` (signed-in)
+- `GET /api/opportunities` | `POST /api/opportunities` (admin) | `GET /api/opportunities/saved` | `POST /api/opportunities/:id/save`
+
+## Tests
+
+```bash
+npm test
+```

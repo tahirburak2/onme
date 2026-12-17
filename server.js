@@ -1,0 +1,54 @@
+import http from 'node:http';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {createStore,HttpError} from './db.js';
+const root=path.dirname(fileURLToPath(import.meta.url));
+const types={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.png':'image/png','.svg':'image/svg+xml','.ico':'image/x-icon'};
+const allowed=new Set(['index.html','styles.css','app.js','favicon.svg']);
+function cookie(req){const match=(req.headers.cookie||'').match(/(?:^|;\s*)onme_session=([a-f0-9]{64})(?:;|$)/);return match?.[1]}
+function setCookie(res,token,clear=false){res.setHeader('Set-Cookie',`onme_session=${token||''}; HttpOnly; SameSite=Strict; Path=/; ${clear?'Max-Age=0':'Max-Age=604800'}${process.env.NODE_ENV==='production'?'; Secure':''}`)}
+function json(res,code,data){res.writeHead(code,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(data))}
+async function body(req){let raw='';for await(const chunk of req){raw+=chunk;if(raw.length>32768)throw new HttpError(413,'Request too large.')}try{return raw?JSON.parse(raw):{}}catch{throw new HttpError(400,'Invalid JSON.')}}
+export function createServer(store=createStore(process.env.DB_PATH||path.join(root,'data','onme.sqlite'))){
+ return http.createServer(async(req,res)=>{try{
+  const url=new URL(req.url,'http://localhost');const pathname=url.pathname;
+  res.setHeader('X-Frame-Options','DENY');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','no-referrer');res.setHeader('Content-Security-Policy',"default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
+  if(pathname.startsWith('/api/')){
+   const method=req.method||'GET';if(!['GET','POST','PATCH'].includes(method))throw new HttpError(405,'Method not allowed.');
+   if(method!=='GET') {const origin=req.headers.origin;if(origin && origin!==`http://${req.headers.host}` && origin!==`https://${req.headers.host}`)throw new HttpError(403,'Invalid origin.');const fetchSite=req.headers['sec-fetch-site'];if(fetchSite==='cross-site')throw new HttpError(403,'Cross-site request denied.');}
+   const user=store.session(cookie(req));const input=method==='GET'?{}:await body(req);
+   if(pathname==='/api/health'&&method==='GET')return json(res,200,{ok:true});
+   if(pathname==='/api/auth/register'&&method==='POST'){const out=store.register(input);setCookie(res,out.token);return json(res,201,{user:out.user})}
+   if(pathname==='/api/auth/login'&&method==='POST'){const out=store.login(input);setCookie(res,out.token);return json(res,200,{user:out.user})}
+   if(pathname==='/api/auth/logout'&&method==='POST'){store.logout(cookie(req));setCookie(res,null,true);return json(res,200,{ok:true})}
+   if(pathname==='/api/me'&&method==='GET')return json(res,200,{user});
+   if(pathname==='/api/verification'&&method==='POST')return json(res,200,{user:store.submitVerification(user,input)});
+   if(pathname==='/api/admin/verifications'&&method==='GET')return json(res,200,{items:store.listVerification(user)});
+   const verify=pathname.match(/^\/api\/admin\/verifications\/([\w-]+)$/);
+   if(verify&&method==='PATCH')return json(res,200,{user:store.decideVerification(user,verify[1],input.approved)});
+   if(pathname==='/api/wishes'&&method==='GET')return json(res,200,{items:store.listWishes({category:url.searchParams.get('category'),search:url.searchParams.get('search')})});
+   if(pathname==='/api/wishes/mine'&&method==='GET'){if(!user)throw new HttpError(401,'Please sign in.');return json(res,200,{items:store.listWishes({mine:user.id})})}
+   if(pathname==='/api/wishes'&&method==='POST')return json(res,201,{item:store.createWish(user,input)});
+   const wish=pathname.match(/^\/api\/wishes\/([\w-]+)$/);
+   if(wish&&method==='PATCH')return json(res,200,{item:store.updateWish(user,wish[1],input)});
+   const pledge=pathname.match(/^\/api\/wishes\/([\w-]+)\/pledge$/);
+   if(pledge&&method==='POST')return json(res,201,{item:store.pledge(user,pledge[1])});
+   if(pathname==='/api/pledges'&&method==='GET')return json(res,200,{items:store.listPledges(user)});
+   if(pathname==='/api/opportunities'&&method==='GET')return json(res,200,{items:store.listOpportunities()});
+   if(pathname==='/api/opportunities'&&method==='POST')return json(res,201,{item:store.addOpportunity(user,input)});
+   if(pathname==='/api/opportunities/saved'&&method==='GET')return json(res,200,{ids:store.saved(user)});
+   const save=pathname.match(/^\/api\/opportunities\/([\w-]+)\/save$/);
+   if(save&&method==='POST')return json(res,200,store.toggleSaved(user,save[1]));
+   throw new HttpError(404,'Endpoint not found.');
+  }
+  if(req.method!=='GET'&&req.method!=='HEAD')throw new HttpError(405,'Method not allowed.');
+  const filename=pathname==='/'?'index.html':decodeURIComponent(pathname).replace(/^\//,'');if(!allowed.has(filename))throw new HttpError(404,'Not found.');
+  const file=await fs.readFile(path.join(root,filename));res.writeHead(200,{'Content-Type':types[path.extname(filename)]||'application/octet-stream','Cache-Control':'no-store'});return res.end(req.method==='HEAD'?undefined:file);
+ }catch(err){return json(res,err.status||500,{error:err.status?err.message:'Internal server error.'})}})
+}
+if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
+ const store=createStore(process.env.DB_PATH||path.join(root,'data','onme.sqlite'));
+ if(process.env.ADMIN_EMAIL&&process.env.ADMIN_PASSWORD)store.bootstrapAdmin(process.env.ADMIN_EMAIL,process.env.ADMIN_PASSWORD);
+ const port=Number(process.env.PORT||4173);createServer(store).listen(port,()=>console.log(`OnMe platform running at http://localhost:${port}`));
+}
