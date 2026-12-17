@@ -25,6 +25,17 @@ export function createServer(store=createStore(process.env.DB_PATH||path.join(ro
    if(pathname==='/api/auth/login'&&method==='POST'){guardAuth(req.socket.remoteAddress||'unknown');const out=store.login(input);setCookie(res,out.token);return json(res,200,{user:out.user})}
    if(pathname==='/api/auth/logout'&&method==='POST'){store.logout(cookie(req));setCookie(res,null,true);return json(res,200,{ok:true})}
    if(pathname==='/api/me'&&method==='GET')return json(res,200,{user});
+   if(pathname==='/api/notifications'&&method==='GET')return json(res,200,{items:store.notifications.list(user)});
+   const notification=pathname.match(/^\/api\/notifications\/([\w-]+)\/read$/);
+   if(notification&&method==='POST')return json(res,200,store.notifications.markRead(user,notification[1]));
+   if(pathname==='/api/business/profile'&&method==='POST')return json(res,201,{business:store.partners.submitProfile(user,input.business_name,input.website)});
+   if(pathname==='/api/business/submissions'&&method==='GET')return json(res,200,{items:store.partners.listSubmissions(user)});
+   if(pathname==='/api/business/submissions'&&method==='POST')return json(res,201,{item:store.partners.submitOpportunity(user,input)});
+   if(pathname==='/api/admin/businesses'&&method==='GET')return json(res,200,{items:store.partners.listProfiles(user)});
+   const businessMatch=pathname.match(/^\/api\/admin\/businesses\/([\w-]+)$/);
+   if(businessMatch&&method==='PATCH')return json(res,200,{business:store.partners.decideProfile(user,businessMatch[1],input.approved)});
+   const submissionMatch=pathname.match(/^\/api\/admin\/business-submissions\/([\w-]+)$/);
+   if(submissionMatch&&method==='PATCH')return json(res,200,{item:store.partners.decideSubmission(user,submissionMatch[1],input.approved)});
    if(pathname==='/api/verification'&&method==='POST')return json(res,200,{user:store.submitVerification(user,input)});
    if(pathname==='/api/admin/verifications'&&method==='GET')return json(res,200,{items:store.listVerification(user)});
    const verify=pathname.match(/^\/api\/admin\/verifications\/([\w-]+)$/);

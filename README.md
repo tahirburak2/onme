@@ -1,6 +1,6 @@
 # OnMe — Student Wishlist & Support Platform
 
-A real full-stack starting point for the OnMe graduation project: persistent SQLite data, student/supporter/admin accounts, session authentication, verified-student wish publishing, support pledges, opportunities, saved offers, and role-based administration.
+A full-stack graduation-project application for the OnMe graduation project: persistent SQLite data, student/supporter/admin accounts, session authentication, verified-student wish publishing, support pledges, opportunities, saved offers, and role-based administration.
 
 ## Run
 
@@ -78,3 +78,24 @@ Supporters can cancel an active, unfulfilled pledge; the request becomes open ag
 - `GET /api/admin/audit` — admin-only recent lifecycle records
 
 In-memory authentication-attempt limiting is included as an initial abuse-control measure, not a replacement for distributed production rate limits.
+
+## Business partnerships and moderated offers (v0.4)
+
+Supporters can apply to register a business in **Profile → Business partnership**. An admin reviews the application under **Profile → Business applications**. Approved business owners can submit student offers and events, which remain private until an admin explicitly publishes them. Approved submissions become visible on the public opportunities page; rejected submissions are retained for review history. Business status and opportunity submissions are stored in SQLite.
+
+- `POST /api/business/profile`: apply with `business_name` and optional HTTPS `website`.
+- `GET /api/admin/businesses`, `PATCH /api/admin/businesses/:userId`: review a business (admin only).
+- `GET /api/business/submissions`, `POST /api/business/submissions`: own submissions and new submissions (approved business only for POST).
+- `PATCH /api/admin/business-submissions/:id`: publish or reject a submission (admin only).
+
+**Important:** Business approval is a manual moderation decision, not legal or corporate identity verification. Administrators must validate claimed partnerships independently before approval. No business payments, coupon redemption, ticket inventory or partner verification integrations have been implemented.
+
+
+## What's new in v0.5
+
+- Business application, review, and moderated opportunity publishing (v0.4).
+- Persistent, account-scoped in-app notifications for verification decisions, pledge updates, delivery confirmations, business approvals and opportunity decisions.
+- Signed-in users can mark notifications as read. New API routes: `GET /api/notifications` and `POST /api/notifications/:id/read`.
+- Existing SQLite databases are migrated automatically at application startup with `CREATE TABLE IF NOT EXISTS`.
+
+**Important:** Payment and delivery integrations are not implemented. A pledge does **not** represent a purchase or confirmed delivery. Student verification is still a manual university-name review; do not upload real documents to this version.

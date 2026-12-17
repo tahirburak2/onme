@@ -72,3 +72,24 @@ Pledge: pledged -> received (student confirms physical delivery)
 3. Add distinct business role and admin moderation.
 4. Add staged fulfillment and payment-provider integration with clear real-vs-simulated handling.
 5. Migrate to scalable persistence and CI/CD staging, then perform an end-to-end security review.
+
+## Implemented in v0.4 — Business onboarding
+
+- [x] Business application through an existing supporter account.
+- [x] Admin approval/rejection of applications.
+- [x] Approved partners submit offers and events into a moderation queue.
+- [x] Admin review publishes approved opportunities atomically.
+- [x] Frontend controls for application, review, submission and published statuses.
+- [x] Automated tests for authorization and moderation.
+
+Remaining: documentary verification, rejection appeal/resubmission, email notifications, partner management, event expiry, reporting and secure deployment. These are not completed.
+
+
+## v0.5 — Persistent notifications (implemented)
+
+- User-specific notifications and per-user read status.
+- Student verification decision notifications.
+- Support pledge and receipt notifications.
+- Business and opportunity moderation notifications.
+
+Still needed before real users: authenticated verified document handling, abuse moderation, data retention policies, payment provider, secure infrastructure and privacy review.
