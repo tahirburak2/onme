@@ -1,0 +1,13 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createStore} from '../db.js';
+const password='long-password-123';
+test('draft, publishing, edit, reservation, cancellation and fulfillment enforce ownership',()=>{
+ const s=createStore();try{s.bootstrapAdmin('admin@test.example','long-admin-password-123');const admin=s.login({email:'admin@test.example',password:'long-admin-password-123'}).user;const student=s.register({name:'Student',email:'student@test.example',password,role:'student'}).user;const other=s.register({name:'Other Student',email:'other@test.example',password,role:'student'}).user;const supporter=s.register({name:'Supporter',email:'supporter@test.example',password,role:'supporter'}).user;s.submitVerification(student,{university:'Test University'});const approved=s.decideVerification(admin,student.id,true);const input={title:'Study Book',description:'Course book',reason:'For class',category:'Books',price:50,quantity:2,product_url:'https://example.org/book',image_url:'https://example.org/book.png'};
+ assert.throws(()=>s.createWish(approved,{...input,product_url:'javascript:alert(1)'}),{status:400});assert.throws(()=>s.createWish(approved,{...input,quantity:0}),{status:400});
+ const w=s.createWish(approved,{...input,status:'draft'});assert.equal(w.lifecycle,'pending');assert.equal(s.listWishes().length,0);assert.throws(()=>s.updateWish(other,w.id,{action:'archive'}),{status:403});s.updateWish(approved,w.id,{...input,title:'Updated Book',action:'edit'});assert.equal(s.updateWish(approved,w.id,{action:'publish'}).lifecycle,'active');assert.equal(s.listWishes({category:'Books'}).length,1);
+ const pledge=s.pledge(supporter,w.id);assert.equal(s.listWishes({mine:student.id,status:'reserved'})[0].lifecycle,'reserved');assert.throws(()=>s.pledge(supporter,w.id),{status:409});assert.throws(()=>s.updateWish(approved,w.id,{...input,action:'edit'}),{status:409});assert.equal(s.notifications.list(approved).filter(n=>n.type==='pledge').length,1);s.cancelPledge(supporter,pledge.id);assert.equal(s.listWishes({mine:student.id,status:'active'}).length,1);
+ const second=s.pledge(supporter,w.id);s.confirmReceived(approved,second.id);assert.equal(s.listWishes({mine:student.id,status:'fulfilled'})[0].lifecycle,'fulfilled');assert.throws(()=>s.confirmReceived(approved,second.id),{status:409});assert.equal(s.notifications.list(supporter).filter(n=>n.type==='received').length,1);
+ const archived=s.createWish(approved,input);s.updateWish(approved,archived.id,{action:'archive'});assert.equal(s.listWishes({mine:student.id,status:'archived'}).length,1);assert.equal(s.listWishes().length,1);
+ }finally{s.close()}
+});

@@ -46,10 +46,11 @@ export function createServer(store=createStore(process.env.DB_PATH||path.join(ro
    if(pathname==='/api/admin/verifications'&&method==='GET')return json(res,200,{items:store.listVerification(user)});
    const verify=pathname.match(/^\/api\/admin\/verifications\/([\w-]+)$/);
    if(verify&&method==='PATCH')return json(res,200,{user:store.decideVerification(user,verify[1],input.approved,input.reason)});
-   if(pathname==='/api/wishes'&&method==='GET')return json(res,200,{items:store.listWishes({category:url.searchParams.get('category'),search:url.searchParams.get('search')})});
-   if(pathname==='/api/wishes/mine'&&method==='GET'){if(!user)throw new HttpError(401,'Please sign in.');return json(res,200,{items:store.listWishes({mine:user.id})})}
+   if(pathname==='/api/wishes'&&method==='GET')return json(res,200,{items:store.listWishes({category:url.searchParams.get('category'),search:url.searchParams.get('search'),status:url.searchParams.get('status')})});
+   if(pathname==='/api/wishes/mine'&&method==='GET'){if(user?.role!=='student')throw new HttpError(user?403:401,'Student account required.');return json(res,200,{items:store.listWishes({mine:user.id,status:url.searchParams.get('status'),category:url.searchParams.get('category')})})}
    if(pathname==='/api/wishes'&&method==='POST')return json(res,201,{item:store.createWish(user,input)});
    const wish=pathname.match(/^\/api\/wishes\/([\w-]+)$/);
+   if(wish&&method==='GET'){const item=store.listWishes().find(w=>w.id===wish[1])||(user?.role==='student'?store.listWishes({mine:user.id}).find(w=>w.id===wish[1]):null);if(!item)throw new HttpError(404,'Wish not found.');return json(res,200,{item})}
    if(wish&&method==='PATCH')return json(res,200,{item:store.updateWish(user,wish[1],input)});
    const pledge=pathname.match(/^\/api\/wishes\/([\w-]+)\/pledge$/);
    if(pledge&&method==='POST')return json(res,201,{item:store.pledge(user,pledge[1])});

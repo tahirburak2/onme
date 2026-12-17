@@ -107,3 +107,16 @@ Students can submit a university name and a PDF, JPG, or PNG enrollment document
 Users can edit their own name and bio with `PATCH /api/profile` and see their own activity at `GET /api/activity`. The student profile shows verification status, rejection reason, wishes, and pledges. Existing university-name-only requests remain supported for compatibility; administrators should require and inspect evidence before approving.
 
 **Privacy and operations:** Enrollment documents contain sensitive personal data. Keep `DOCUMENT_DIR` on private storage outside any web server document root, restrict OS access and backups, and use HTTPS before any deployment. This version has no encryption at rest, malware scanner, document authenticity checks, automated expiration/deletion schedule, consent flow, or production-grade distributed rate limiting. Establish a retention period and deletion process before accepting real documents. Do not use real student documents in tests. Do not claim this workflow provides automated identity verification.
+
+## v0.7 — Product requests and wishlist
+
+Verified students can save a draft or publish a product request with name, description, reason, category, quantity, TRY estimate, and optional HTTPS product/image links. Drafts are private. Own unclaimed drafts and published requests can be edited or archived; drafts can be published. A supporter can reserve a published request with a pledge. The student cannot edit it while reserved. The supporter may cancel before receipt, making the request available again. The student marks it fulfilled only after actual receipt. Archive is a soft close and is unavailable after reservation.
+
+Existing `wishes.status` values remain `open`, `pledged`, and `closed` for compatibility. Additive startup migrations add `reason`, `product_url`, `image_url`, `quantity`, `is_draft`, and `archived_at`. API responses include `lifecycle`: pending, active, reserved, fulfilled, or archived. Existing rows default to quantity 1 and active/reserved/fulfilled or archived according to their prior status and pledge record. No existing data is deleted.
+
+- `POST /api/wishes`: create; `status: "draft"` saves privately, otherwise publishes.
+- `PATCH /api/wishes/:id`: `action: "edit"` with complete product fields, `"publish"` for a draft, or `"archive"` (`"close"` remains accepted).
+- `GET /api/wishes/mine?status=&category=`: own wishlist; `GET /api/wishes?status=&category=&search=`: public published requests; `GET /api/wishes/:id`: detail (private drafts require their student owner).
+- Existing pledge and receipt endpoints continue to enforce their roles and lifecycle restrictions.
+
+External product and image URLs are untrusted user input. The server accepts only HTTPS URLs without credentials; the UI does not fetch image URLs automatically. A pledge does not charge money, prove purchase, or arrange delivery.

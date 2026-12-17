@@ -99,3 +99,9 @@ Still needed before real users: authenticated verified document handling, abuse 
 Implemented: private document upload with size/signature checks; administrator-only download and approval/rejection reason; notification events; own-profile editing and activity; verification publishing gate; automated API tests. Legacy university-name-only requests remain possible for compatibility.
 
 Remaining before real student documents: encryption at rest, malware scanning, authenticity procedures, formal consent and retention/deletion policy, secure backups, HTTPS deployment, stronger abuse controls and a security review. Document handling is a development workflow, not a production verification service.
+
+## v0.7 — Wishlist management
+
+Implemented: additive product fields and migration; private drafts; publish, edit and archive before reservation; filtered own wishlist and public discovery; reservation, cancellation and receipt transitions; scoped notifications; lifecycle and authorization tests. Legacy database status values remain for compatibility, with a derived lifecycle in API responses.
+
+Still planned: provider checkout, shipment tracking, image proxy/moderation, link reputation checks, pagination, and production abuse controls. No payment or delivery confirmation is inferred from a pledge.
