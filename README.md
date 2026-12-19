@@ -145,3 +145,9 @@ These controls reduce retention and session exposure but do not make the service
 `DOCUMENT_DIR` must be a real directory with owner-only permissions (`0700`). Startup fails if it is a symbolic link or grants group/other access. Each new login removes expired sessions and keeps at most five active sessions for that account; the oldest are revoked. `POST /api/auth/logout-all` remains available to revoke every session immediately.
 
 This is a local-process safeguard, not a full hosting security boundary. The database, backups and parent directories also require private access. Operators must provision `DOCUMENT_DIR` with the correct permissions and monitor cleanup failures. Distributed rate limiting, malware scanning, encryption at rest, account recovery and a deployment security review remain outstanding.
+
+## v0.11 — Password change
+
+Signed-in users can change their password in Profile. `POST /api/auth/password` requires the current password and a different new password of 10–128 characters. The password check and update run in one database transaction; other sessions are revoked and a private security notification is created. The current session stays active. Attempts share the existing in-memory authentication rate limit.
+
+There is still no email verification, forgotten-password recovery, MFA, distributed rate limit, or production identity provider. Administrators should use a unique password and protect their active devices.

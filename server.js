@@ -27,6 +27,7 @@ export function createServer(store=createStore(process.env.DB_PATH||path.join(ro
    if(pathname==='/api/auth/login'&&method==='POST'){guardAuth(req.socket.remoteAddress||'unknown');const out=store.login(input);setCookie(res,out.token);return json(res,200,{user:out.user})}
    if(pathname==='/api/auth/logout'&&method==='POST'){store.logout(cookie(req));setCookie(res,null,true);return json(res,200,{ok:true})}
    if(pathname==='/api/auth/logout-all'&&method==='POST'){const result=store.logoutAll(user);setCookie(res,null,true);return json(res,200,result)}
+   if(pathname==='/api/auth/password'&&method==='POST'){guardAuth(req.socket.remoteAddress||'unknown');return json(res,200,store.changePassword(user,cookie(req),input))}
    if(pathname==='/api/me'&&method==='GET')return json(res,200,{user});
    if(pathname==='/api/notifications'&&method==='GET')return json(res,200,{items:store.notifications.list(user)});
    const notification=pathname.match(/^\/api\/notifications\/([\w-]+)\/read$/);

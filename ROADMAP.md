@@ -119,3 +119,7 @@ Implemented: enrollment document deletion on review, safe replacement cleanup on
 ## v0.10 — Storage and session safeguards
 
 Implemented: fail-closed private enrollment directory check (no symlinks or group/other permissions), expired-session cleanup on login, and a five-session cap per account with automated tests. Remaining production requirements include backup access and retention controls, encryption at rest, malware scanning, distributed abuse protection, account recovery and external security review.
+
+## v0.11 — Account password security
+
+Implemented: authenticated password change with current-secret verification, transactional update, other-session revocation, owner notification, Profile interface, and regression tests. Remaining: email verification, recovery flow, MFA for administrators, distributed abuse limits and production security review.
