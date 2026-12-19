@@ -111,3 +111,7 @@ Still planned: provider checkout, shipment tracking, image proxy/moderation, lin
 Implemented: additive fulfillment states and append-only events; supporter purchase, progress, and delivery reports; student receipt confirmation and disputes; admin resolution outcomes and private notes; notifications; authorization and transition tests. Reports are self-declared and do not indicate verified payment or shipment.
 
 Still planned: payment provider, carrier verification, returns/refunds, formal dispute policy, retention controls, and production infrastructure/security review.
+
+## v0.9 — Privacy hardening
+
+Implemented: enrollment document deletion on review, safe replacement cleanup on resubmission, all-session revocation, additional browser security headers, and regression tests. Still required: verified backup erasure policy, encrypted storage, malware scanning, distributed rate limits, account recovery, and external security review.

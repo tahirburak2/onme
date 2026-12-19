@@ -17,7 +17,7 @@ async function body(req){let raw='';const limit=req.url?.startsWith('/api/verifi
 export function createServer(store=createStore(process.env.DB_PATH||path.join(root,'data','onme.sqlite'))){
  return http.createServer(async(req,res)=>{try{
   const url=new URL(req.url,'http://localhost');const pathname=url.pathname;
-  res.setHeader('X-Frame-Options','DENY');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','no-referrer');res.setHeader('Content-Security-Policy',"default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
+  res.setHeader('Permissions-Policy','camera=(), microphone=(), geolocation=()');res.setHeader('Cross-Origin-Resource-Policy','same-origin');res.setHeader('X-Frame-Options','DENY');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','no-referrer');res.setHeader('Content-Security-Policy',"default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
   if(pathname.startsWith('/api/')){
    const method=req.method||'GET';if(!['GET','POST','PATCH'].includes(method))throw new HttpError(405,'Method not allowed.');
    if(method!=='GET') {const origin=req.headers.origin;if(origin && origin!==`http://${req.headers.host}` && origin!==`https://${req.headers.host}`)throw new HttpError(403,'Invalid origin.');const fetchSite=req.headers['sec-fetch-site'];if(fetchSite==='cross-site')throw new HttpError(403,'Cross-site request denied.');}
@@ -26,6 +26,7 @@ export function createServer(store=createStore(process.env.DB_PATH||path.join(ro
    if(pathname==='/api/auth/register'&&method==='POST'){guardAuth(req.socket.remoteAddress||'unknown');const out=store.register(input);setCookie(res,out.token);return json(res,201,{user:out.user})}
    if(pathname==='/api/auth/login'&&method==='POST'){guardAuth(req.socket.remoteAddress||'unknown');const out=store.login(input);setCookie(res,out.token);return json(res,200,{user:out.user})}
    if(pathname==='/api/auth/logout'&&method==='POST'){store.logout(cookie(req));setCookie(res,null,true);return json(res,200,{ok:true})}
+   if(pathname==='/api/auth/logout-all'&&method==='POST'){const result=store.logoutAll(user);setCookie(res,null,true);return json(res,200,result)}
    if(pathname==='/api/me'&&method==='GET')return json(res,200,{user});
    if(pathname==='/api/notifications'&&method==='GET')return json(res,200,{items:store.notifications.list(user)});
    const notification=pathname.match(/^\/api\/notifications\/([\w-]+)\/read$/);

@@ -133,3 +133,9 @@ State transitions: `reserved → purchase_reported → delivery_in_progress → 
 - Existing `POST /api/pledges/:id/received` remains student-only and `POST /api/pledges/:id/cancel` remains supporter-only with the new state restrictions.
 
 No addresses or direct contact details are collected. Tracking references and dispute text may still be sensitive; production use needs retention rules, moderation, HTTPS, backup controls, and an operational dispute policy.
+
+## v0.9 — Privacy and session controls
+
+After an administrator approves or rejects a student verification request, the enrollment document and its database access record are removed. A resubmission replaces the prior document and removes the old file after the database transaction commits. `POST /api/auth/logout-all` revokes every session for the signed-in account; **Sign out everywhere** is available in Profile. Responses also restrict browser device permissions and cross-origin resource use.
+
+These controls reduce retention and session exposure but do not make the service production ready. File deletion cannot guarantee erasure from backups or storage snapshots. Operators must set backup retention, audit cleanup failures, deploy with HTTPS, protect database and document storage, and define a formal privacy and deletion policy. Existing rate limits are in memory and do not work across multiple server instances.
