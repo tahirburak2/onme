@@ -56,6 +56,13 @@ export function createServer(store=createStore(process.env.DB_PATH||path.join(ro
    if(pledge&&method==='POST')return json(res,201,{item:store.pledge(user,pledge[1])});
    const pledgeAction=pathname.match(/^\/api\/pledges\/([\w-]+)\/(cancel|received)$/);
    if(pledgeAction&&method==='POST')return json(res,200,pledgeAction[2]==='cancel'?store.cancelPledge(user,pledgeAction[1]):store.confirmReceived(user,pledgeAction[1]));
+   if(pathname==='/api/admin/disputes'&&method==='GET')return json(res,200,{items:store.fulfillment.disputes(user)});
+   const disputeResolve=pathname.match(/^\/api\/admin\/disputes\/([\w-]+)\/resolve$/);
+   if(disputeResolve&&method==='POST')return json(res,200,{item:store.fulfillment.resolve(user,disputeResolve[1],input)});
+   const fulfillmentAction=pathname.match(/^\/api\/fulfillments\/([\w-]+)\/(purchase|progress|delivered|dispute)$/);
+   if(fulfillmentAction&&method==='POST')return json(res,200,{item:store.fulfillment.transition(user,fulfillmentAction[1],fulfillmentAction[2],input)});
+   const fulfillmentDetail=pathname.match(/^\/api\/fulfillments\/([\w-]+)$/);
+   if(fulfillmentDetail&&method==='GET')return json(res,200,{item:store.fulfillment.detail(user,fulfillmentDetail[1])});
    if(pathname==='/api/admin/audit'&&method==='GET')return json(res,200,{items:store.listAudit(user)});
    if(pathname==='/api/pledges'&&method==='GET')return json(res,200,{items:store.listPledges(user)});
    if(pathname==='/api/opportunities'&&method==='GET')return json(res,200,{items:store.listOpportunities()});

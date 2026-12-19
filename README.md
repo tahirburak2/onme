@@ -120,3 +120,16 @@ Existing `wishes.status` values remain `open`, `pledged`, and `closed` for compa
 - Existing pledge and receipt endpoints continue to enforce their roles and lifecycle restrictions.
 
 External product and image URLs are untrusted user input. The server accepts only HTTPS URLs without credentials; the UI does not fetch image URLs automatically. A pledge does not charge money, prove purchase, or arrange delivery.
+
+## v0.8 — Fulfillment reports and disputes
+
+Fulfillment is a private, user-reported workflow linked to a pledge. Existing pledges migrate to `reserved` or `completed` in additive `fulfillment_states` and `fulfillment_events` tables. Reports never prove payment, purchase, shipment, or delivery. The existing wish and pledge status columns remain compatible.
+
+State transitions: `reserved → purchase_reported → delivery_in_progress → delivered → completed` (student confirmation). A supporter may cancel only from `reserved`, returning the wish to open. A student may open a dispute from any active fulfillment state before completion. An administrator can close a dispute as `closed_unresolved` or `cancelled`; cancelled disputes reopen the wish. For backward compatibility, a student can confirm actual receipt directly from `reserved`. Repeated or out-of-order transitions return a conflict and create no duplicate notification. Append-only transition events are kept, including cancellations.
+
+- `POST /api/fulfillments/:id/purchase|progress|delivered|dispute` — role and ownership checked. Progress accepts an optional private `tracking_reference`; dispute requires a reason.
+- `GET /api/fulfillments/:id` — participant or admin detail and event history. Tracking references appear only to the supporter and admin; internal resolution notes only to admin.
+- `GET /api/admin/disputes` and `POST /api/admin/disputes/:id/resolve` — admin queue and explicit outcome with an internal note.
+- Existing `POST /api/pledges/:id/received` remains student-only and `POST /api/pledges/:id/cancel` remains supporter-only with the new state restrictions.
+
+No addresses or direct contact details are collected. Tracking references and dispute text may still be sensitive; production use needs retention rules, moderation, HTTPS, backup controls, and an operational dispute policy.

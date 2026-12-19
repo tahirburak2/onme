@@ -105,3 +105,9 @@ Remaining before real student documents: encryption at rest, malware scanning, a
 Implemented: additive product fields and migration; private drafts; publish, edit and archive before reservation; filtered own wishlist and public discovery; reservation, cancellation and receipt transitions; scoped notifications; lifecycle and authorization tests. Legacy database status values remain for compatibility, with a derived lifecycle in API responses.
 
 Still planned: provider checkout, shipment tracking, image proxy/moderation, link reputation checks, pagination, and production abuse controls. No payment or delivery confirmation is inferred from a pledge.
+
+## v0.8 — Fulfillment reporting
+
+Implemented: additive fulfillment states and append-only events; supporter purchase, progress, and delivery reports; student receipt confirmation and disputes; admin resolution outcomes and private notes; notifications; authorization and transition tests. Reports are self-declared and do not indicate verified payment or shipment.
+
+Still planned: payment provider, carrier verification, returns/refunds, formal dispute policy, retention controls, and production infrastructure/security review.
