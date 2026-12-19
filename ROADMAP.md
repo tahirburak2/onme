@@ -115,3 +115,7 @@ Still planned: payment provider, carrier verification, returns/refunds, formal d
 ## v0.9 — Privacy hardening
 
 Implemented: enrollment document deletion on review, safe replacement cleanup on resubmission, all-session revocation, additional browser security headers, and regression tests. Still required: verified backup erasure policy, encrypted storage, malware scanning, distributed rate limits, account recovery, and external security review.
+
+## v0.10 — Storage and session safeguards
+
+Implemented: fail-closed private enrollment directory check (no symlinks or group/other permissions), expired-session cleanup on login, and a five-session cap per account with automated tests. Remaining production requirements include backup access and retention controls, encryption at rest, malware scanning, distributed abuse protection, account recovery and external security review.

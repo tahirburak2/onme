@@ -139,3 +139,9 @@ No addresses or direct contact details are collected. Tracking references and di
 After an administrator approves or rejects a student verification request, the enrollment document and its database access record are removed. A resubmission replaces the prior document and removes the old file after the database transaction commits. `POST /api/auth/logout-all` revokes every session for the signed-in account; **Sign out everywhere** is available in Profile. Responses also restrict browser device permissions and cross-origin resource use.
 
 These controls reduce retention and session exposure but do not make the service production ready. File deletion cannot guarantee erasure from backups or storage snapshots. Operators must set backup retention, audit cleanup failures, deploy with HTTPS, protect database and document storage, and define a formal privacy and deletion policy. Existing rate limits are in memory and do not work across multiple server instances.
+
+## v0.10 — Private storage and session bounds
+
+`DOCUMENT_DIR` must be a real directory with owner-only permissions (`0700`). Startup fails if it is a symbolic link or grants group/other access. Each new login removes expired sessions and keeps at most five active sessions for that account; the oldest are revoked. `POST /api/auth/logout-all` remains available to revoke every session immediately.
+
+This is a local-process safeguard, not a full hosting security boundary. The database, backups and parent directories also require private access. Operators must provision `DOCUMENT_DIR` with the correct permissions and monitor cleanup failures. Distributed rate limiting, malware scanning, encryption at rest, account recovery and a deployment security review remain outstanding.

@@ -1,6 +1,6 @@
 import { DatabaseSync } from 'node:sqlite';
 import { randomUUID, scryptSync, randomBytes, timingSafeEqual, createHash } from 'node:crypto';
-import { mkdirSync, writeFileSync, readFileSync, unlinkSync } from 'node:fs';
+import { mkdirSync, writeFileSync, readFileSync, unlinkSync, lstatSync } from 'node:fs';
 import { createPartnerService } from './partners.js';
 import { createNotificationService } from './notifications.js';
 import { createFulfillmentService } from './fulfillment.js';
@@ -28,7 +28,7 @@ export function createStore(dbPath=':memory:'){
  CREATE TABLE IF NOT EXISTS audit_events(id TEXT PRIMARY KEY,actor_id TEXT NOT NULL REFERENCES users(id),event_type TEXT NOT NULL,entity_id TEXT NOT NULL,details TEXT NOT NULL DEFAULT '',created_at TEXT NOT NULL);
  CREATE INDEX IF NOT EXISTS idx_audit_actor ON audit_events(actor_id,created_at);`);
  db.exec(`CREATE TABLE IF NOT EXISTS verification_documents(user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,filename TEXT NOT NULL,mime TEXT NOT NULL,created_at TEXT NOT NULL); CREATE TABLE IF NOT EXISTS profiles(user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,bio TEXT NOT NULL DEFAULT ''); CREATE TABLE IF NOT EXISTS verification_decisions(user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,reason TEXT NOT NULL DEFAULT '');`);
- const documentDir=path.resolve(process.env.DOCUMENT_DIR||path.join(process.cwd(),'data','verification-documents'));mkdirSync(documentDir,{recursive:true,mode:0o700});
+ const documentDir=path.resolve(process.env.DOCUMENT_DIR||path.join(process.cwd(),'data','verification-documents'));mkdirSync(documentDir,{recursive:true,mode:0o700});const documentDirInfo=lstatSync(documentDir);if(!documentDirInfo.isDirectory()||documentDirInfo.isSymbolicLink()||(documentDirInfo.mode&0o077))throw new Error('DOCUMENT_DIR must be a private, non-symlink directory (mode 0700).');
  // Additive migration: retain legacy status values and existing pledge references.
  const wishColumns=new Set(db.prepare('PRAGMA table_info(wishes)').all().map(column=>column.name));
  for(const [name,definition] of Object.entries({reason:"TEXT NOT NULL DEFAULT ''",product_url:"TEXT NOT NULL DEFAULT ''",image_url:"TEXT NOT NULL DEFAULT ''",quantity:'INTEGER NOT NULL DEFAULT 1',archived_at:'TEXT',is_draft:'INTEGER NOT NULL DEFAULT 0'}))if(!wishColumns.has(name))db.exec(`ALTER TABLE wishes ADD COLUMN ${name} ${definition}`);
@@ -39,7 +39,7 @@ export function createStore(dbPath=':memory:'){
  const getUser=id=>{const u=db.prepare("SELECT u.id,u.name,u.email,u.role,u.university,u.verification,u.created_at,COALESCE(p.bio,'') AS bio,COALESCE(d.reason,'') AS rejection_reason FROM users u LEFT JOIN profiles p ON p.user_id=u.id LEFT JOIN verification_decisions d ON d.user_id=u.id WHERE u.id=?").get(id);return u?{...u,business:partners.profile(id)}:null};
  const requireAuth=user=>{if(!user)fail(401,'Please sign in first.')};
  const requireRole=(user,role)=>{requireAuth(user);if(user.role!==role)fail(403,`Only ${role} accounts can do this.`)};
- const issueSession=id=>{const token=randomBytes(32).toString('hex');db.prepare('INSERT INTO sessions(token_hash,user_id,expires_at) VALUES(?,?,?)').run(hashToken(token),id,new Date(Date.now()+7*24*3600*1000).toISOString());return token};
+ const issueSession=id=>{db.prepare('DELETE FROM sessions WHERE expires_at<=?').run(now());const existing=db.prepare('SELECT token_hash FROM sessions WHERE user_id=? ORDER BY rowid DESC').all(id);for(const old of existing.slice(4))db.prepare('DELETE FROM sessions WHERE token_hash=?').run(old.token_hash);const token=randomBytes(32).toString('hex');db.prepare('INSERT INTO sessions(token_hash,user_id,expires_at) VALUES(?,?,?)').run(hashToken(token),id,new Date(Date.now()+7*24*3600*1000).toISOString());return token};
  function register(input){const name=trim(input.name),email=trim(input.email).toLowerCase(),password=input.password,role=input.role,university=trim(input.university);
  if(name.length<2||name.length>70)fail(400,'Name must be 2–70 characters.');if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>200)fail(400,'Enter a valid email.');if(typeof password!=='string'||password.length<10||password.length>128)fail(400,'Password must be 10–128 characters.');if(!['student','supporter'].includes(role))fail(400,'Choose student or supporter.');if(university.length>100)fail(400,'University name is too long.');
  const id=randomUUID();try{db.prepare('INSERT INTO users(id,name,email,password_hash,role,university,created_at) VALUES(?,?,?,?,?,?,?)').run(id,name,email,hash(password),role,university,now())}catch(err){if(String(err).includes('UNIQUE'))fail(409,'This email is already registered.');throw err}return {user:getUser(id),token:issueSession(id)};
