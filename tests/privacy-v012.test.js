@@ -1,0 +1,8 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createStore} from '../db.js';
+import {createServer} from '../server.js';
+
+test('account export is scoped and excludes credentials and private documents',async()=>{
+ const s=createStore(),server=createServer(s);await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));const base='http://127.0.0.1:'+server.address().port;const password='long-password-123';const a=s.register({name:'Alice',email:'alice-v012@test.example',password,role:'student'}),b=s.register({name:'Bob',email:'bob-v012@test.example',password,role:'supporter'});try{s.updateProfile(a.user,{name:'Alice Updated',bio:'My bio'});s.notifications.send(a.user.id,'test','Alice only');s.notifications.send(b.user.id,'test','Bob secret');const denied=await fetch(base+'/api/account/export');assert.equal(denied.status,401);const response=await fetch(base+'/api/account/export',{headers:{Cookie:'onme_session='+a.token}});assert.equal(response.status,200);assert.match(response.headers.get('content-disposition'),/attachment/);const data=await response.json();assert.equal(data.profile.name,'Alice Updated');assert.equal(data.profile.bio,'My bio');assert.equal(data.notifications.length,1);assert.equal(data.notifications[0].message,'Alice only');const serialized=JSON.stringify(data);assert.ok(!serialized.includes('Bob secret'));assert.ok(!serialized.includes(password));assert.ok(!serialized.includes(a.token));assert.ok(!serialized.includes('password_hash'));assert.ok(!serialized.includes('verification_documents'));assert.ok(!serialized.includes('tracking_reference'));assert.ok(!serialized.includes('resolution_note'))}finally{await new Promise(resolve=>server.close(resolve));s.close()}
+});

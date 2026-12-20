@@ -123,3 +123,7 @@ Implemented: fail-closed private enrollment directory check (no symlinks or grou
 ## v0.11 — Account password security
 
 Implemented: authenticated password change with current-secret verification, transactional update, other-session revocation, owner notification, Profile interface, and regression tests. Remaining: email verification, recovery flow, MFA for administrators, distributed abuse limits and production security review.
+
+## v0.12 — Self-service data export
+
+Implemented: authenticated, account-scoped JSON export and Profile download control, with tests for authorization and sensitive-field exclusion. Remaining privacy work: account deletion, documented retention and backup erasure process, consent notices, and legal review before real users.

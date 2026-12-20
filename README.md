@@ -151,3 +151,9 @@ This is a local-process safeguard, not a full hosting security boundary. The dat
 Signed-in users can change their password in Profile. `POST /api/auth/password` requires the current password and a different new password of 10–128 characters. The password check and update run in one database transaction; other sessions are revoked and a private security notification is created. The current session stays active. Attempts share the existing in-memory authentication rate limit.
 
 There is still no email verification, forgotten-password recovery, MFA, distributed rate limit, or production identity provider. Administrators should use a unique password and protect their active devices.
+
+## v0.12 — Account data export
+
+A signed-in user can download a JSON copy of their account data from Profile or `GET /api/account/export`. The export includes their profile, verification decision reason, own wishes and pledges, fulfillment status history, notifications, activity, saved opportunity IDs, and their business submissions when applicable. It excludes password hashes, session tokens, enrollment files, tracking references, dispute details, and internal administrator notes. The endpoint uses the current session and returns `Cache-Control: no-store`.
+
+The downloaded file may contain personal information. Store it securely. This feature is not account deletion, full backup deletion, or a legal data portability compliance guarantee; retention and deletion policy work remains open.

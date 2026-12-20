@@ -4,6 +4,7 @@ import { mkdirSync, writeFileSync, readFileSync, unlinkSync, lstatSync } from 'n
 import { createPartnerService } from './partners.js';
 import { createNotificationService } from './notifications.js';
 import { createFulfillmentService } from './fulfillment.js';
+import { createPrivacyService } from './privacy.js';
 import path from 'node:path';
 
 export const categories=['Food & Drinks','Books','Education','Technology','Essentials','Other','Experiences'];
@@ -35,6 +36,7 @@ export function createStore(dbPath=':memory:'){
  const notifications=createNotificationService(db);
  const partners=createPartnerService(db,notifications);
  const fulfillment=createFulfillmentService(db,notifications);
+ const privacy=createPrivacyService(db);
  const audit=(actor,type,entity,details='')=>db.prepare('INSERT INTO audit_events(id,actor_id,event_type,entity_id,details,created_at) VALUES(?,?,?,?,?,?)').run(randomUUID(),actor.id,type,entity,details,now());
  const getUser=id=>{const u=db.prepare("SELECT u.id,u.name,u.email,u.role,u.university,u.verification,u.created_at,COALESCE(p.bio,'') AS bio,COALESCE(d.reason,'') AS rejection_reason FROM users u LEFT JOIN profiles p ON p.user_id=u.id LEFT JOIN verification_decisions d ON d.user_id=u.id WHERE u.id=?").get(id);return u?{...u,business:partners.profile(id)}:null};
  const requireAuth=user=>{if(!user)fail(401,'Please sign in first.')};
@@ -76,5 +78,5 @@ export function createStore(dbPath=':memory:'){
  function saved(user){requireAuth(user);return db.prepare('SELECT opportunity_id FROM saved_opportunities WHERE user_id=?').all(user.id).map(x=>x.opportunity_id)}
  function toggleSaved(user,id){requireAuth(user);if(!db.prepare('SELECT id FROM opportunities WHERE id=?').get(id))fail(404,'Opportunity not found.');const old=db.prepare('SELECT 1 AS found FROM saved_opportunities WHERE user_id=? AND opportunity_id=?').get(user.id,id);if(old){db.prepare('DELETE FROM saved_opportunities WHERE user_id=? AND opportunity_id=?').run(user.id,id);return {saved:false}}db.prepare('INSERT INTO saved_opportunities(user_id,opportunity_id) VALUES(?,?)').run(user.id,id);return {saved:true}}
  function bootstrapAdmin(email,password){if(!email||!password)return false;if(password.length<14)throw Error('ADMIN_PASSWORD must be at least 14 characters.');if(db.prepare('SELECT id FROM users WHERE email=?').get(email.toLowerCase()))return false;db.prepare('INSERT INTO users(id,name,email,password_hash,role,verification,created_at) VALUES(?,?,?,?,?,?,?)').run(randomUUID(),'OnMe Admin',email.toLowerCase(),hash(password),'admin','verified',now());return true}
- return {db,partners,notifications,fulfillment,register,login,session,logout,logoutAll,changePassword,getUser,updateProfile,activity,submitVerification,listVerification,readVerificationDocument,decideVerification,listWishes,createWish,updateWish,pledge,cancelPledge,confirmReceived,listPledges,listAudit,listOpportunities,addOpportunity,saved,toggleSaved,bootstrapAdmin,close:()=>db.close()};
+ return {db,partners,notifications,fulfillment,privacy,register,login,session,logout,logoutAll,changePassword,getUser,updateProfile,activity,submitVerification,listVerification,readVerificationDocument,decideVerification,listWishes,createWish,updateWish,pledge,cancelPledge,confirmReceived,listPledges,listAudit,listOpportunities,addOpportunity,saved,toggleSaved,bootstrapAdmin,close:()=>db.close()};
 }
