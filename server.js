@@ -39,6 +39,7 @@ export function createServer(store=createStore(process.env.DB_PATH||path.join(ro
    if(pathname==='/api/admin/businesses'&&method==='GET')return json(res,200,{items:store.partners.listProfiles(user)});
    const businessMatch=pathname.match(/^\/api\/admin\/businesses\/([\w-]+)$/);
    if(businessMatch&&method==='PATCH')return json(res,200,{business:store.partners.decideProfile(user,businessMatch[1],input.approved)});
+   if(pathname==='/api/admin/business-submissions'&&method==='GET')return json(res,200,{items:store.partners.listSubmissions(user)});
    const submissionMatch=pathname.match(/^\/api\/admin\/business-submissions\/([\w-]+)$/);
    if(submissionMatch&&method==='PATCH')return json(res,200,{item:store.partners.decideSubmission(user,submissionMatch[1],input.approved)});
    if(pathname==='/api/profile'&&method==='PATCH')return json(res,200,{user:store.updateProfile(user,input)});
